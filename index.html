@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="AP 微积分体积专题：17 道题的三维模型、积分式和体积答案。拖动旋转，滚轮缩放。">
+<meta name="theme-color" content="#eef1f5">
+<title>体积 · 17 题 3D 模型与答案</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f5;color:#111827;font-family:-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+h1{font-size:20px;margin:18px 22px 0;font-weight:800;color:#0f172a}
+.hint{font-size:13px;color:#64748b;margin:7px 22px 16px;line-height:1.65}
+.wrap{display:flex;flex-wrap:wrap;gap:16px;padding:0 22px 30px}
+.card{background:#fff;border:1px solid #e3e7ee;border-radius:12px;padding:11px 13px 9px;width:434px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.tt{font-size:14px;font-weight:800;color:#b45309;margin:0 0 4px}
+.fm{font-size:11.5px;color:#64748b;line-height:1.55;margin:0 0 5px;min-height:46px}
+.vol{font-size:12px;color:#0f766e;font-weight:700;line-height:1.5;margin:0 0 8px;min-height:18px}
+canvas{display:block;width:408px;height:302px;border:1px solid #eef1f5;border-radius:8px;background:#fff;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+@media(max-width:480px){
+  h1{font-size:17px;margin:14px 12px 0}.hint{margin:7px 12px 13px}
+  .wrap{padding:0 12px 24px}.card{width:100%;padding:10px 10px 8px}
+  canvas{width:100%;height:auto;aspect-ratio:408/302}
+}
+</style></head><body>
+<h1>体积 · 17 题 3D 模型与答案</h1>
+<div class="hint">左键拖动旋转　滚轮缩放　双击复位。绿色一行是定积分结果；遇到抽象题会保留积分式。图形按题干中的截面或旋转轴实时建模。</div>
+<div class="wrap" id="wrap"></div>
+<script>
+function P(x,y,z){return{x:x,y:y,z:z};}
+function rotM(yaw,pitch){
+  var cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  return function(p){var x1=p.x*cy+p.z*sy, z1=-p.x*sy+p.z*cy;
+    return {x:x1, y:p.y*cp-z1*sp, z:p.y*sp+z1*cp};};
+}
+var LIGHT=(function(){var v={x:-0.45,y:0.72,z:0.53};var n=Math.sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
+  return {x:v.x/n,y:v.y/n,z:v.z/n};})();
+function bboxOf(q){var b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];
+  for(var i=0;i<q.length;i++){for(var j=0;j<4;j++){var p=q[i][j];
+    if(p.x<b[0])b[0]=p.x; if(p.y<b[1])b[1]=p.y; if(p.z<b[2])b[2]=p.z;
+    if(p.x>b[3])b[3]=p.x; if(p.y>b[4])b[4]=p.y; if(p.z>b[5])b[5]=p.z;}} return b;}
+function push(o,quad,tag){o.q.push(quad);o.t.push(tag);}
+function crossSolid(axis,u0,u1,gf,ff,hf){
+  var N=48,q=[],t=[],o={q:q,t:t};
+  function val(u,y,z){ if(axis==="x") return P(u,y,z); return P(y,u,z); }
+  function Hh(u){var w=ff(u)-gf(u); if(w<0)w=0; var h=hf(u,w); return (h>0)?h:0;}
+  var du=(u1-u0)/N;
+  for(var k=0;k<N;k++){
+    var ua=u0+du*k, ub=u0+du*(k+1);
+    var ga=gf(ua),fa=ff(ua),gb=gf(ub),fb=ff(ub);
+    var Ha=Hh(ua), H=Hh(ub);
+    push(o,[val(ua,ga,Ha),val(ub,gb,H),val(ub,fb,H),val(ua,fa,Ha)],"top");
+    push(o,[val(ua,ga,0),val(ub,gb,0),val(ub,fb,0),val(ua,fa,0)],"bot");
+    push(o,[val(ua,fa,0),val(ub,fb,0),val(ub,fb,H),val(ua,fa,Ha)],"wallA");
+    push(o,[val(ua,ga,0),val(ub,gb,0),val(ub,gb,H),val(ua,ga,Ha)],"wallB");
+    push(o,[val(ua,ga,0),val(ua,fa,0),val(ua,fa,Ha),val(ua,ga,Ha)],"capB");
+    push(o,[val(ub,gb,0),val(ub,fb,0),val(ub,fb,H),val(ub,gb,H)],"cap");
+  }
+  return o;
+}
+function triSolid(axis,u0,u1,halfBaseFn){
+  var N=56,q=[],t=[],o={q:q,t:t};
+  function V(u,s,z){ return axis==="y" ? P(s,u,z) : P(u,s,z); }
+  var du=(u1-u0)/N;
+  for(var k=0;k<N;k++){
+    var ua=u0+du*k, ub=u0+du*(k+1);
+    var ha=halfBaseFn(ua), hb=halfBaseFn(ub);
+    var a1=V(ua,-ha,0), a2=V(ua,ha,0), a3=V(ua,0,ha);
+    var b1=V(ub,-hb,0), b2=V(ub,hb,0), b3=V(ub,0,hb);
+    push(o,[a1,b1,b2,a2],"bot");
+    push(o,[a2,b2,b3,a3],"wallA");
+    push(o,[a1,b1,b3,a3],"wallB");
+  }
+  var h0=halfBaseFn(u0), h1=halfBaseFn(u1);
+  push(o,[V(u0,-h0,0),V(u0,h0,0),V(u0,0,h0),V(u0,-h0,0)],"endcap");
+  push(o,[V(u1,-h1,0),V(u1,h1,0),V(u1,0,h1),V(u1,-h1,0)],"cap");
+  return o;
+}
+function revSolid(axis,c,u0,u1,rfIn,rfOut){
+  var N=48,gap=0.0008,NT=72,q=[],t=[],o={q:q,t:t};
+  function pt(u,r,th){var ca=Math.cos(th), sa=Math.sin(th);
+    if(axis==="x") return P(u,c+r*ca,r*sa); return P(c+r*ca,r*sa,u);}
+  var du=(u1-u0)/N;
+  for(var k=0;k<N;k++){
+    var ua=u0+du*k+du*gap*0.5, ub=u0+du*(k+1)-du*gap*0.5;
+    for(var j=0;j<NT;j++){
+      var ta=2*Math.PI*j/NT, tb=2*Math.PI*(j+1)/NT;
+      push(o,[pt(ua,rfOut(ua),ta),pt(ub,rfOut(ub),ta),pt(ub,rfOut(ub),tb),pt(ua,rfOut(ua),tb)],"outer");
+      if(rfIn){
+        push(o,[pt(ua,rfIn(ua),ta),pt(ub,rfIn(ub),ta),pt(ub,rfIn(ub),tb),pt(ua,rfIn(ua),tb)],"inner");
+        push(o,[pt(ua,rfIn(ua),ta),pt(ua,rfIn(ua),tb),pt(ua,rfOut(ua),tb),pt(ua,rfOut(ua),ta)],"endcap");
+        push(o,[pt(ub,rfIn(ub),ta),pt(ub,rfIn(ub),tb),pt(ub,rfOut(ub),tb),pt(ub,rfOut(ub),ta)],"cap");
+      } else {
+        push(o,[pt(ua,0,ta),pt(ua,0,tb),pt(ua,rfOut(ua),tb),pt(ua,rfOut(ua),ta)],"endcap");
+        push(o,[pt(ub,0,ta),pt(ub,0,tb),pt(ub,rfOut(ub),tb),pt(ub,rfOut(ub),ta)],"cap");
+      }
+    }
+  }
+  return o;
+}
+var TAGF={top:1.20,bot:0.60,wallA:1.00,wallB:0.80,cap:1.28,capB:0.72,outer:1.05,inner:0.55,endcap:0.88};
+function render(cv,sc,yaw,pitch,ss,zoom){
+  ss=ss||1;
+  zoom=zoom||1;
+  var ctx=cv.getContext("2d"), W=cv.width/ss, H=cv.height/ss;
+  ctx.setTransform(ss,0,0,ss,0,0);
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
+  var LAB=24, HA=H-LAB, b=sc.bb;
+  var mx=(b[0]+b[3])/2, my=(b[1]+b[4])/2, mz=(b[2]+b[5])/2;
+  var dx=b[3]-b[0], dy=b[4]-b[1], dz=b[5]-b[2];
+  var R=0.5*Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
+  var M=rotM(yaw,pitch), D=3.4*R;
+  function rotP(p){return M({x:p.x-mx, y:p.z-mz, z:-(p.y-my)});}
+  var nxs=[], nys=[];
+  function acc(p){var q=rotP(p); var d=D-q.z; nxs.push(q.x/d); nys.push(q.y/d);}
+  for(var ia=0;ia<sc.q.length;ia++){for(var ja=0;ja<4;ja++)acc(sc.q[ia][ja]);}
+  var ul=(sc.under||[]).concat(sc.over||[]);
+  for(var ib=0;ib<ul.length;ib++){for(var jb=0;jb<ul[ib].pts.length;jb++)acc(ul[ib].pts[jb]);}
+  var mnx=Math.min.apply(null,nxs), mxx=Math.max.apply(null,nxs);
+  var mny=Math.min.apply(null,nys), mxy=Math.max.apply(null,nys);
+  var ccx=(mnx+mxx)/2, ccy=(mny+mxy)/2;
+  var f=zoom*0.95*Math.min((W-52)/((mxx-mnx)||1), (HA-34)/((mxy-mny)||1));
+  function pr(p){var q=rotP(p); var d=D-q.z;
+    return {x:W/2+f*(q.x/d-ccx), y:LAB+HA/2-f*(q.y/d-ccy), z:q.z, w:q};}
+  function drawLines(list){for(var i=0;i<list.length;i++){var ln=list[i];ctx.beginPath();
+    for(var k=0;k<ln.pts.length;k++){var s2=pr(ln.pts[k]);
+      if(k===0)ctx.moveTo(s2.x,s2.y); else ctx.lineTo(s2.x,s2.y);}
+    ctx.strokeStyle=ln.color; ctx.lineWidth=ln.w||2; ctx.setLineDash(ln.dash||[]);
+    ctx.stroke(); ctx.setLineDash([]);}}
+  drawLines(sc.under||[]);
+  if(sc.shadow!==false){
+    var sA=pr(P(b[0],b[1],0)), sB=pr(P(b[3],b[4],0)), sC=pr(P(b[0],b[4],0)), sD=pr(P(b[3],b[1],0));
+    var sx=(sA.x+sB.x+sC.x+sD.x)/4, sy=(sA.y+sB.y+sC.y+sD.y)/4;
+    var rx=Math.max(36,(Math.abs(sA.x-sB.x)+Math.abs(sC.x-sD.x))/4*1.25), ry=Math.max(14,rx*0.30);
+    var gr=ctx.createRadialGradient(sx,sy,0,sx,sy,rx);
+    gr.addColorStop(0,"rgba(72,44,18,0.22)"); gr.addColorStop(0.5,"rgba(72,44,18,0.09)"); gr.addColorStop(1,"rgba(72,44,18,0)");
+    ctx.save(); ctx.translate(sx,sy); ctx.scale(1,ry/rx); ctx.translate(-sx,-sy);
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(sx,sy,rx,0,6.2832); ctx.fill(); ctx.restore();
+  }
+  var items=[];
+  for(var i2=0;i2<sc.q.length;i2++){
+    var qd=sc.q[i2], tag=sc.t[i2];
+    var p0=pr(qd[0]), p1=pr(qd[1]), p2=pr(qd[2]), p3=pr(qd[3]);
+    var a=p0.w, e1=p1.w, e2=p3.w;
+    var ux=e1.x-a.x, uy=e1.y-a.y, uz=e1.z-a.z, vx=e2.x-a.x, vy=e2.y-a.y, vz=e2.z-a.z;
+    var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    var nl=Math.sqrt(nx*nx+ny*ny+nz*nz)||1; nx/=nl; ny/=nl; nz/=nl;
+    var diff=Math.abs(nx*LIGHT.x+ny*LIGHT.y+nz*LIGHT.z);
+    var isCap=(tag==="cap"||tag==="endcap"||tag==="top");
+    items.push({z:(p0.z+p1.z+p2.z+p3.z)/4, s:[p0,p1,p2,p3], f:TAGF[tag]||1, d:diff, cp:isCap?1:0});
+  }
+  var BIAS=Math.max(0.03,0.025*R);
+  items.sort(function(p,q){return (p.z+(p.cp?BIAS:0))-(q.z+(q.cp?BIAS:0));});
+  var base=sc.color||[242,160,76];
+  for(var k2=0;k2<items.length;k2++){
+    var it=items[k2], sp=it.s;
+    var sh=Math.min(1.18,(0.72+0.42*it.d)*it.f);
+    ctx.beginPath(); ctx.moveTo(sp[0].x,sp[0].y); ctx.lineTo(sp[1].x,sp[1].y);
+    ctx.lineTo(sp[2].x,sp[2].y); ctx.lineTo(sp[3].x,sp[3].y); ctx.closePath();
+    var r=Math.min(255,Math.round(base[0]*sh)), g2=Math.min(255,Math.round(base[1]*sh)), b3=Math.min(255,Math.round(base[2]*sh));
+    ctx.fillStyle="rgb("+r+","+g2+","+b3+")"; ctx.fill();
+    if(it.f>1.1){ctx.strokeStyle="rgba(255,255,255,0.05)"; ctx.lineWidth=0.3; ctx.stroke();}
+  }
+  if(sc.accent){
+    ctx.beginPath();
+    for(var ai=0;ai<sc.accent.length;ai++){var ap=pr(sc.accent[ai]);
+      if(ai===0)ctx.moveTo(ap.x,ap.y); else ctx.lineTo(ap.x,ap.y);}
+    ctx.closePath();
+    ctx.fillStyle="rgba(229,72,77,0.90)"; ctx.fill();
+    ctx.lineWidth=1.6; ctx.strokeStyle="rgba(255,255,255,0.95)"; ctx.stroke();
+  }
+  drawLines(sc.over||[]);
+}
+function axesPts(b){
+  return [ {pts:[P(Math.min(0,b[0]),0,0),P(b[3],0,0)],color:"#c7d0da",w:1.15},
+           {pts:[P(0,Math.min(0,b[1]),0),P(0,b[4],0)],color:"#c7d0da",w:1.15},
+           {pts:[P(0,0,b[2]),P(0,0,b[5])],color:"#e4e9ef",w:1.0} ];
+}
+var scenes=[];
+function addCross(id,title,sub,axis,u0,u1,gf,ff,hf){
+  var s=crossSolid(axis,u0,u1,gf,ff,hf), b=bboxOf(s.q);
+  var ct=[],cb=[];
+  for(var i=0;i<=60;i++){var u=u0+(u1-u0)*i/60, gg=gf(u), fv=ff(u);
+    if(axis==="x"){ct.push(P(u,fv,0));cb.push(P(u,gg,0));}
+    else{ct.push(P(fv,u,0));cb.push(P(gg,u,0));}}
+  var cl=ct.concat(cb.slice().reverse()); cl.push(ct[0]);
+  var um=u0+(u1-u0)*0.55, gu=gf(um), fu=ff(um), hu=hf(um,fu-gu);
+  var accP=(axis==="x")?[P(um,gu,0),P(um,fu,0),P(um,fu,hu),P(um,gu,hu)]
+                            :[P(gu,um,0),P(fu,um,0),P(fu,um,hu),P(gu,um,hu)];
+  scenes.push({id:id,title:title,sub:sub,q:s.q,t:s.t,
+    under:axesPts(b).concat([{pts:cl,color:"#e11d48",w:2.8}]),
+    over:[],accent:accP,bb:b,color:[242,160,76],yaw:-0.62,pitch:0.48});
+}
+function addRev(id,title,sub,axis,c,u0,u1,rin,rout,axisLine,genCurve){
+  var s=revSolid(axis,c,u0,u1,rin,rout), b=bboxOf(s.q), over=[];
+  if(axisLine) over.push({pts:axisLine,color:"#7c3aed",w:2.2,dash:[9,7]});
+  if(genCurve) over.push({pts:genCurve,color:"#e11d48",w:2.4});
+  scenes.push({id:id,title:title,sub:sub,q:s.q,t:s.t,under:axesPts(b),over:over,shadow:false,bb:b,
+    color:[235,138,70],yaw:-0.62,pitch:0.48});
+}
+function addTri(id,title,sub,u0,u1,halfBaseFn){
+  var s=triSolid("y",u0,u1,halfBaseFn), b=bboxOf(s.q);
+  var left=[],right=[];
+  for(var i=0;i<=70;i++){
+    var u=u0+(u1-u0)*i/70, h=halfBaseFn(u);
+    left.push(P(-h,u,0)); right.push(P(h,u,0));
+  }
+  var outline=left.concat(right.slice().reverse()); outline.push(left[0]);
+  var um=u0+(u1-u0)*0.56, hm=halfBaseFn(um);
+  scenes.push({id:id,title:title,sub:sub,q:s.q,t:s.t,
+    under:axesPts(b).concat([{pts:outline,color:"#0d9488",w:2.4}]),
+    over:[],accent:[P(-hm,um,0),P(hm,um,0),P(0,um,hm)],
+    bb:b,color:[242,160,76],yaw:-0.62,pitch:0.48});
+}
+var PI=Math.PI;
+addCross("1-1","文件1 · 第1题","矩形截面，高 2x ｜ V = ∫0..3 (5-x-2sin(πx/6))·2x dx",
+"x",0,3,function(x){return 2*Math.sin(PI*x/6);},function(x){return 5-x;},function(x){return 2*x;});
+addCross("1-2","文件1 · 第2题","矩形截面，高 x/2 ｜ V = ∫2..5 (ln x+3-x/2)·(x/2) dx",
+"x",2,5,function(x){return x/2;},function(x){return Math.log(x)+3;},function(x){return x/2;});
+addCross("1-3","文件1 · 第3题","正方形截面 ｜ V = ∫1..4 [4-ln(x+1)]² dx",
+"x",1,4,function(x){return Math.log(x+1);},function(x){return 4;},function(x,w){return w;});
+addCross("1-4","文件1 · 第4题","抽象题：正方形截面，边长 g-f ｜ V = ∫0..q [g-f]² dx",
+"x",0.3,4.0,function(x){return 1.5+0.20*x*x;},function(x){return 5.2-0.55*x;},function(x,w){return w;});
+addCross("1-5","文件1 · 第5题","矩形截面，高 4-x ｜ V = ∫0..3 (3x-x²)(4-x) dx = 45/4",
+"x",0,3,function(x){return (x-2)*(x-2);},function(x){return 4-x;},function(x){return 4-x;});
+addCross("2-1","文件2 · 第1题","矩形截面，高 4-x ｜ V = ∫0..4 (2+x/2-2^(x/2))(4-x) dx",
+"x",0,4,function(x){return Math.pow(2,x/2);},function(x){return 2+x/2;},function(x){return 4-x;});
+addCross("2-2","文件2 · 第2题","⊥y 轴，正方形 ｜ V = ∫0..3 (3-y) dy = 9/2",
+"y",0,3,function(y){return 0;},function(y){return Math.sqrt(Math.max(0,3-y));},function(y,w){return w;});
+addCross("2-3","文件2 · 第3题","正方形截面 ｜ V = ∫3..8 [3-log2 x]² dx",
+"x",3,8,function(x){return Math.log(x)/Math.log(2);},function(x){return 3;},function(x,w){return w;});
+addCross("2-4","文件2 · 第4题","正方形截面 ｜ V = ∫1..5 (-x²+6x-5)² dx = 512/15",
+"x",1,5,function(x){return x*x-5*x+3;},function(x){return x-2;},function(x,w){return w;});
+addRev("3-1","文件3 · 第1题","绕 y 轴（圆盘）｜ V = π∫2..5 (ln y)² dy",
+"y",0,2,5,function(u){return 0;},function(u){return Math.log(u);},[P(0,0,0.4),P(0,0,5.5)],
+(function(){var a=[];for(var i=0;i<=60;i++){var u=2+i*3/60;a.push(P(Math.log(u),0,u));}return a;})());
+addTri("3-2","文件3 · 第2题","⊥y 轴，等腰直角三角形截面 ｜ A(y)=(2x)²/4=8y ｜ V = ∫0..4 8y dy = 64",
+0,4,function(u){return Math.sqrt(8*u);});
+addRev("3-3","文件3 · 第3题","绕 x 轴（圆盘）｜ V = π∫1..3 x⁻² dx = 2π/3",
+"x",0,1,3,function(u){return 0;},function(u){return 1/u;},[P(0.2,0,0),P(3.6,0,0)],
+(function(){var a=[];for(var i=0;i<=60;i++){var u=1+i*2/60;a.push(P(u,0,1/u));}return a;})());
+addRev("3-4","文件3 · 第4题","绕 y 轴（圆盘）｜ V = π∫0..2 (9-y²) dy = 46π/3",
+"y",0,0,2,function(u){return 0;},function(u){return Math.sqrt(9-u*u);},[P(0,0,-1),P(0,0,4.2)],
+(function(){var a=[];for(var i=0;i<=60;i++){var u=i*2/60;a.push(P(Math.sqrt(9-u*u),0,u));}return a;})());
+addRev("4-1","文件4 · 第1题","绕 x 轴（垫圈）｜ V = π∫0..1 (x²-x⁴) dx = 2π/15",
+"x",0,0,1,function(u){return u*u;},function(u){return u;},[P(0,0,0),P(1.6,0,0)],
+(function(){var a=[];for(var i=0;i<=50;i++){var u=i/50;a.push(P(u,0,u));}for(var j=50;j>=0;j--){var v=j/50;a.push(P(v,0,v*v));}return a;})());
+addRev("4-2","文件4 · 第2题","绕 y 轴（垫圈）｜ V = π∫1..2 (64-y⁶) dy = 321π/7",
+"y",0,1,2,function(u){return u*u*u;},function(u){return 8;},[P(0,0,0.4),P(0,0,2.6)],
+(function(){var a=[];for(var i=0;i<=60;i++){var u=1+i/60;a.push(P(u*u*u,0,u));}for(var j=60;j>=0;j--){var v=1+j/60;a.push(P(8,0,v));}return a;})());
+addRev("4-3","文件4 · 第3题","绕 x=-1（垫圈）｜ V = π∫0..1 [(arccos y+1)²-y²] dy = π²+2π/3",
+"y",-1,0,1,function(u){return u-1;},function(u){return Math.acos(u);},[P(-1,0,-0.6),P(-1,0,2.0)],
+(function(){var a=[];for(var i=0;i<=60;i++){var u=i/60;a.push(P(u-1,0,u));}for(var j=60;j>=0;j--){var v=j/60;a.push(P(Math.acos(v),0,v));}return a;})());
+addRev("4-4","文件4 · 第4题","绕 y=2（垫圈）｜ V = π∫-2..2 [25-(x²+1)²] dx = 1088π/15",
+"x",2,-2,2,function(u){return u*u+3;},function(u){return 7;},[P(-3.4,2,0),P(3.4,2,0)],
+(function(){var a=[];for(var i=0;i<=60;i++){var u=-2+i*4/60;a.push(P(u,2,u*u+3));}a.push(P(2,2,7));a.push(P(-2,2,7));return a;})());
+var CAM={"3-3":[-0.40,0.50],"4-1":[-0.40,0.50],"4-4":[-0.40,0.50]};
+scenes.forEach(function(s){var c=CAM[s.id]; if(c){s.yaw=c[0]; s.pitch=c[1];}});
+var VOLUMES={
+  "1-1":"V = 27 − 144/π² ≈ 12.4098",
+  "1-2":"V = (25/4)ln5 − ln2 + 27/8 ≈ 12.7408",
+  "1-3":"V = 78 − 50ln5 + 20ln2 + 5(ln5)² − 2(ln2)² ≈ 23.3816",
+  "1-4":"V = ∫0..q [g(x) − f(x)]² dx（题目未给 f、g、q，保留积分）",
+  "1-5":"V = 45/4 = 11.25",
+  "2-1":"V = 64/3 + 8/ln2 − 12/(ln2)² ≈ 7.8985",
+  "2-2":"V = 9/2 = 4.5",
+  "2-3":"V = ∫3..8 [3 − log₂x]² dx ≈ 2.5579",
+  "2-4":"V = 512/15 ≈ 34.1333",
+  "3-1":"V = π[5((ln5)² − 2ln5 + 2) − 2((ln2)² − 2ln2 + 2)] ≈ 14.6673",
+  "3-2":"V = 64",
+  "3-3":"V = 2π/3 ≈ 2.0944",
+  "3-4":"V = 46π/3 ≈ 48.1711",
+  "4-1":"V = 2π/15 ≈ 0.4189",
+  "4-2":"V = 321π/7 ≈ 144.0645",
+  "4-3":"V = π² + 2π/3 ≈ 11.9640",
+  "4-4":"V = 1088π/15 ≈ 227.8702"
+};
+scenes.forEach(function(s){s.vol=VOLUMES[s.id];});
+var wrap=document.getElementById("wrap"), cards=[];
+var DPR=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+var io=("IntersectionObserver" in window)?new IntersectionObserver(function(es){
+  for(var q=0;q<es.length;q++){var e=es[q]; if(!e.isIntersecting) continue;
+    var k=+e.target.getAttribute("data-k"), c2=cards[k];
+    if(c2 && !c2.done){c2.done=true; c2.draw();}}},
+  {rootMargin:"300px 0px"}):null;
+scenes.forEach(function(sc,i){
+  var card=document.createElement("div"); card.className="card";
+  var tt=document.createElement("div"); tt.className="tt"; tt.textContent=(i+1)+". "+sc.title;
+  var fm=document.createElement("div"); fm.className="fm"; fm.textContent=sc.sub;
+  var vol=document.createElement("div"); vol.className="vol"; vol.textContent=sc.vol;
+  var cv=document.createElement("canvas"); cv.width=Math.round(816*DPR); cv.height=Math.round(604*DPR); cv.setAttribute("data-k",i);
+  card.appendChild(tt); card.appendChild(fm); card.appendChild(vol); card.appendChild(cv); wrap.appendChild(card);
+  var st={yaw:sc.yaw,pitch:sc.pitch,zoom:1,drag:false,lx:0,ly:0};
+  function draw(){render(cv,sc,st.yaw,st.pitch,DPR,st.zoom);}
+  cv.addEventListener("mousedown",function(e){st.drag=true;st.lx=e.clientX;st.ly=e.clientY;e.preventDefault();});
+  window.addEventListener("mousemove",function(e){if(!st.drag)return;
+    st.yaw+=(e.clientX-st.lx)*0.008; st.pitch+=(e.clientY-st.ly)*0.006;
+    st.pitch=Math.max(-1.15,Math.min(1.15,st.pitch)); st.lx=e.clientX; st.ly=e.clientY; draw();});
+  window.addEventListener("mouseup",function(){st.drag=false;});
+  cv.addEventListener("wheel",function(e){e.preventDefault();st.zoom*=e.deltaY<0?1.08:0.92;
+    st.zoom=Math.max(0.55,Math.min(2.1,st.zoom));draw();},{passive:false});
+  cv.addEventListener("dblclick",function(){st.yaw=sc.yaw;st.pitch=sc.pitch;st.zoom=1;draw();});
+  cards.push({cv:cv,sc:sc,st:st,draw:draw,done:false});
+  if(io) io.observe(cv); else {cards[i].done=true; draw();}
+});
+window.scenes=scenes; window.sceneCount=scenes.length;
+window.pngAt=function(i,S){
+  S=S||3; var c=cards[i], t=document.createElement("canvas");
+  t.width=Math.round(816*S); t.height=Math.round(604*S);
+  render(t,c.sc,c.sc.yaw,c.sc.pitch,S,1);
+  return t.toDataURL("image/png");};
+</script></body></html>
