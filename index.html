@@ -292,11 +292,13 @@ scenes.forEach(function(sc,i){
   card.appendChild(tt); card.appendChild(fm); card.appendChild(vol); card.appendChild(cv); wrap.appendChild(card);
   var st={yaw:sc.yaw,pitch:sc.pitch,zoom:1,drag:false,lx:0,ly:0};
   function draw(){render(cv,sc,st.yaw,st.pitch,DPR,st.zoom);}
-  cv.addEventListener("mousedown",function(e){st.drag=true;st.lx=e.clientX;st.ly=e.clientY;e.preventDefault();});
-  window.addEventListener("mousemove",function(e){if(!st.drag)return;
+  cv.addEventListener("pointerdown",function(e){st.drag=true;st.lx=e.clientX;st.ly=e.clientY;
+    if(cv.setPointerCapture)cv.setPointerCapture(e.pointerId);e.preventDefault();});
+  cv.addEventListener("pointermove",function(e){if(!st.drag)return;
     st.yaw+=(e.clientX-st.lx)*0.008; st.pitch+=(e.clientY-st.ly)*0.006;
     st.pitch=Math.max(-1.15,Math.min(1.15,st.pitch)); st.lx=e.clientX; st.ly=e.clientY; draw();});
-  window.addEventListener("mouseup",function(){st.drag=false;});
+  cv.addEventListener("pointerup",function(){st.drag=false;});
+  cv.addEventListener("pointercancel",function(){st.drag=false;});
   cv.addEventListener("wheel",function(e){e.preventDefault();st.zoom*=e.deltaY<0?1.08:0.92;
     st.zoom=Math.max(0.55,Math.min(2.1,st.zoom));draw();},{passive:false});
   cv.addEventListener("dblclick",function(){st.yaw=sc.yaw;st.pitch=sc.pitch;st.zoom=1;draw();});
